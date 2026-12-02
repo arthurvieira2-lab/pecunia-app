@@ -12,7 +12,6 @@ class Transaction extends Model
         'title',
         'amount',
         'type',
-        'category',
         'date',
         'status',
         'priority',

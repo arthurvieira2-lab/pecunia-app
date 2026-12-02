@@ -34,7 +34,9 @@ class DashboardController extends Controller
             $periodo = 'mes';
         }
 
-        $chartQuery = $user->transactions()->orderBy('date');
+        $chartQuery = $user->transactions()
+            ->orderBy('date')
+            ->orderBy('id');
 
         if ($periodo === 'semana') {
             $chartQuery->whereBetween('date', [
@@ -48,22 +50,30 @@ class DashboardController extends Controller
 
         $chartTransactions = $chartQuery->get();
 
-        // Agrupa por dia (semana/mês) ou por mês/ano (histórico completo)
-        $formatoData = $periodo === 'historico' ? 'm/Y' : 'd/m';
-        $agrupado = $chartTransactions->groupBy(fn ($item) => $item->date->format($formatoData));
+        // Monta os pontos individuais com evolução do saldo acumulado
+        $formatoData = $periodo === 'historico' ? 'd/m/Y' : 'd/m';
+        $saldoAcumulado = 0.0;
 
-        $chartLabels = $agrupado->keys()->values();
-        $chartEntradas = $agrupado->map(fn ($items) => (float) $items->where('type', 'entrada')->sum('amount'))->values();
-        $chartSaidas = $agrupado->map(fn ($items) => (float) $items->where('type', 'saida')->sum('amount'))->values();
+        $chartPoints = $chartTransactions->map(function ($item) use (&$saldoAcumulado, $formatoData) {
+            $valor = (float) $item->amount;
+            $saldoAcumulado += $item->type === 'entrada' ? $valor : -$valor;
+
+            return [
+                'label' => $item->date->format($formatoData),
+                'date' => $item->date->format('d/m/Y'),
+                'title' => $item->title,
+                'type' => $item->type,
+                'amount' => $valor,
+                'balance' => round($saldoAcumulado, 2),
+            ];
+        })->values();
 
         return view('dashboard', compact(
             'ganhosMes',
             'gastosMes',
             'saldoLiquido',
             'periodo',
-            'chartLabels',
-            'chartEntradas',
-            'chartSaidas'
+            'chartPoints'
         ));
     }
 }

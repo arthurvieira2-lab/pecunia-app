@@ -17,7 +17,6 @@ return new class extends Migration
         $table->string('title');
         $table->decimal('amount', 10, 2);
         $table->enum('type', ['entrada', 'saida']);
-        $table->string('category')->nullable();
         $table->date('date');
         $table->enum('status', ['pago', 'pendente'])->default('pago');
         $table->enum('priority', ['baixa', 'media', 'alta'])->default('media');

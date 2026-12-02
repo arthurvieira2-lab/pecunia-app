@@ -64,7 +64,7 @@
             {{-- Gráfico de Ganhos e Gastos --}}
             <div class="rounded-2xl bg-white p-6 shadow-xs ring-1 ring-slate-200 lg:col-span-2">
                 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-                    <h2 class="text-lg font-semibold text-slate-900">Ganhos e Gastos</h2>
+                    <h2 class="text-lg font-semibold text-slate-900">Evolução do Saldo</h2>
 
                     <div class="flex flex-wrap gap-2">
                         <a
@@ -88,7 +88,7 @@
                     </div>
                 </div>
 
-                @if ($chartLabels->isEmpty())
+                @if ($chartPoints->isEmpty())
                     <div class="flex h-72 items-center justify-center rounded-xl border border-dashed border-slate-200 text-sm text-slate-500">
                         Nenhuma movimentação registrada neste período.
                     </div>
@@ -146,10 +146,12 @@
                             name="amount"
                             step="0.01"
                             min="0.01"
+                            max="9999999999999.99"
                             value="{{ old('amount') }}"
                             placeholder="0,00"
                             required
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                        >   
                         >
                         @error('amount')
                             <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
@@ -167,21 +169,6 @@
                             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                         >
                         @error('date')
-                            <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="category" class="block text-sm font-medium text-slate-700">Categoria (opcional)</label>
-                        <input
-                            id="category"
-                            type="text"
-                            name="category"
-                            value="{{ old('category') }}"
-                            placeholder="Ex.: Alimentação, Moradia"
-                            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                        >
-                        @error('category')
                             <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                         @enderror
                     </div>
@@ -205,31 +192,71 @@
     const canvas = document.getElementById('financeChart');
 
     if (canvas) {
+        const chartPoints = @json($chartPoints);
+
+        const formatBRL = (value) => new Intl.NumberFormat('pt-BR', {
+            style: 'currency',
+            currency: 'BRL'
+        }).format(value);
+
         new Chart(canvas, {
-            type: 'bar',
+            type: 'line',
             data: {
-                labels: @json($chartLabels),
+                labels: chartPoints.map(point => point.label),
                 datasets: [
                     {
-                        label: 'Ganhos (R$)',
-                        data: @json($chartEntradas),
-                        backgroundColor: '#10b981',
-                        borderRadius: 6,
-                    },
-                    {
-                        label: 'Gastos (R$)',
-                        data: @json($chartSaidas),
-                        backgroundColor: '#f43f5e',
-                        borderRadius: 6,
+                        label: 'Saldo acumulado',
+                        data: chartPoints.map(point => point.balance),
+                        borderColor: '#334155',
+                        backgroundColor: 'rgba(51, 65, 85, 0.08)',
+                        borderWidth: 2,
+                        tension: 0,
+                        fill: true,
+                        pointBackgroundColor: chartPoints.map(point =>
+                            point.type === 'entrada' ? '#10b981' : '#f43f5e'
+                        ),
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
                     }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    mode: 'nearest',
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                    tooltip: {
+                        callbacks: {
+                            title: (items) => {
+                                const point = chartPoints[items[0].dataIndex];
+                                return `${point.title} (${point.date})`;
+                            },
+                            label: (item) => {
+                                const point = chartPoints[item.dataIndex];
+                                const sinal = point.type === 'entrada' ? '+' : '-';
+                                return ` ${sinal} ${formatBRL(point.amount)}`;
+                            },
+                            afterLabel: (item) => {
+                                const point = chartPoints[item.dataIndex];
+                                return `Saldo: ${formatBRL(point.balance)}`;
+                            }
+                        }
+                    }
+                },
                 scales: {
                     y: {
-                        beginAtZero: true
+                        beginAtZero: true,
+                        ticks: {
+                            callback: (value) => formatBRL(value)
+                        }
                     }
                 }
             }
