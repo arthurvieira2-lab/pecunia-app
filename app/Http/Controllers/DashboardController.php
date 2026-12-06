@@ -58,14 +58,16 @@ class DashboardController extends Controller
             $valor = (float) $item->amount;
             $saldoAcumulado += $item->type === 'entrada' ? $valor : -$valor;
 
-            return [
+                return [
+                'id' => $item->id,
                 'label' => $item->date->format($formatoData),
                 'date' => $item->date->format('d/m/Y'),
+                'raw_date' => $item->date->format('Y-m-d'),
                 'title' => $item->title,
                 'type' => $item->type,
                 'amount' => $valor,
                 'balance' => round($saldoAcumulado, 2),
-            ];
+                ];
         })->values();
 
         return view('dashboard', compact(
