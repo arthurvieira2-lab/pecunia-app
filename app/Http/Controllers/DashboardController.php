@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
         $user = $request->user();
         $mesAtual = now();
@@ -70,12 +71,37 @@ class DashboardController extends Controller
                 ];
         })->values();
 
+        // Troca de período feita pelo gráfico (sem recarregar a página)
+        if ($request->wantsJson()) {
+            return response()->json([
+                'periodo' => $periodo,
+                'chartPoints' => $chartPoints,
+            ]);
+        }
+
+        // Últimas movimentações (lista lateral)
+        $recentTransactions = $user->transactions()
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get()
+            ->map(fn ($item) => [
+                'id' => $item->id,
+                'date' => $item->date->format('d/m/Y'),
+                'raw_date' => $item->date->format('Y-m-d'),
+                'title' => $item->title,
+                'type' => $item->type,
+                'amount' => (float) $item->amount,
+            ])
+            ->values();
+
         return view('dashboard', compact(
             'ganhosMes',
             'gastosMes',
             'saldoLiquido',
             'periodo',
-            'chartPoints'
+            'chartPoints',
+            'recentTransactions'
         ));
     }
 }
